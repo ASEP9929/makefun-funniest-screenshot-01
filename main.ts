@@ -3,6 +3,7 @@
 // phone screenshot: Mom asks for the chicken at dinner; it ends up
 // at the dentist) to /output/entry.png, byte for byte.
 // Deterministic: the same input file always produces the same output.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,4 +35,14 @@ const written = readFileSync("/output/entry.png");
 if (!written.equals(image)) {
   throw new Error("output differs from entry.png after write");
 }
-console.log(`wrote /output/entry.png (${image.length} bytes, ${width}x${height})`);
+// Pin the output to the known-good digest of the shipped entry.png,
+// so a corrupted source file cannot silently pass the byte check above.
+const expectedDigest =
+  "28824f66feca545a2938fe55bb7e3511bda1c75de01b1bb11e71dc73982597c4";
+const digest = createHash("sha256").update(written).digest("hex");
+if (digest !== expectedDigest) {
+  throw new Error(`output sha256 mismatch: got ${digest}`);
+}
+console.log(
+  `wrote /output/entry.png (${image.length} bytes, ${width}x${height}, sha256 ${digest})`,
+);
